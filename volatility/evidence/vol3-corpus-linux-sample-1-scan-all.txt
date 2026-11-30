@@ -1,0 +1,102 @@
+Volatility 3 Framework 2.28.2
+
+PID	PPID	Process	Score	Level	Rule	Points	Detail
+
+1	0	init	0	CLEAN		0	init
+322	1	udevd	0	CLEAN		0	udevd --daemon
+468	322	udevd	0	CLEAN		0	udevd --daemon
+469	322	udevd	0	CLEAN		0	udevd --daemon
+1752	1	rpcbind	0	CLEAN		0	/sbin/rpcbind -w
+1784	1	rpc.statd	0	CLEAN		0	/sbin/rpc.statd
+1798	1	rpc.idmapd	0	CLEAN		0	/usr/sbin/rpc.idmapd
+2057	1	rsyslogd	0	CLEAN		0	/usr/sbin/rsyslogd -c5
+2157	1	acpid	0	CLEAN		0	/usr/sbin/acpid
+2178	1	dbus-daemon	0	CLEAN		0	/usr/bin/dbus-daemon --system
+2254	1	apache2	0	CLEAN		0	/usr/sbin/apache2 -k start
+2344	1	atd	0	CLEAN		0	atd
+2363	1	NetworkManager	0	CLEAN		0	/usr/sbin/NetworkManager
+2388	1	avahi-daemon	0	CLEAN		0	avahi-daemon: running [deb
+2390	2388	avahi-daemon	0	CLEAN		0	avahi-daemon: chroot helpe
+2393	1	polkitd	0	CLEAN		0	/usr/lib/policykit-1/polkitd --no-debug
+2403	1	modem-manager	0	CLEAN		0	/usr/sbin/modem-manager
+2425	1	gdm3	0	CLEAN		0	/usr/sbin/gdm3
+2440	2425	gdm-simple-slave	0	CLEAN		0	/usr/lib/gdm3/gdm-simple-slave --display-id /org/gnome/DisplayManager/Display1
+2450	2363	dhclient	0	CLEAN		0	/sbin/dhclient -d -4 -sf /usr/lib/NetworkManager/nm-dhcp-client.action -pf /var/run/dhclient-eth0.pid -lf /var/lib/dhcp/dhclient-c86e6740-9f03-454b-809e-0ef4e49f713e-eth0.lease -cf /var/run/nm-dhclien
+2451	1	bluetoothd	0	CLEAN		0	/usr/sbin/bluetoothd
+2459	2440	Xorg	0	CLEAN		0	/usr/bin/Xorg :0 -br -verbose -novtswitch -auth /var/run/gdm3/auth-for-Debian-gdm-g9uHJo/database -nolisten tcp vt7
+2532	1	cron	0	CLEAN		0	/usr/sbin/cron
+2573	1	daemon	0	CLEAN		0	/usr/bin/daemon /etc/init.d/mpt-statusd check_mpt
+2575	2573	dash	0	CLEAN		0	/bin/sh /etc/init.d/mpt-statusd check_mpt
+2645	1	accounts-daemon	0	CLEAN		0	/usr/lib/accountsservice/accounts-daemon
+2652	1	console-kit-daemon	0	CLEAN		0	/usr/sbin/console-kit-daemon --no-daemon
+2720	1	inetd	0	CLEAN		0	/usr/sbin/inetd
+2798	1	nmbd	0	CLEAN		0	/usr/sbin/nmbd -D
+2802	1	upowerd	0	CLEAN		0	/usr/lib/upower/upowerd
+2803	1	smbd	0	CLEAN		0	/usr/sbin/smbd -D
+2813	2803	smbd	0	CLEAN		0	/usr/sbin/smbd -D
+2974	1	rtkit-daemon	0	CLEAN		0	/usr/lib/rtkit/rtkit-daemon
+3300	1	exim4	0	CLEAN		0	/usr/sbin/exim4 -bd -q30m
+3373	1	sshd	0	CLEAN		0	/usr/sbin/sshd
+3415	1	winbindd	0	CLEAN		0	/usr/sbin/winbindd
+3419	3415	winbindd	0	CLEAN		0	/usr/sbin/winbindd
+3444	1	dovecot	0	CLEAN		0	/usr/sbin/dovecot -c /etc/dovecot/dovecot.conf
+3468	1	minissdpd	0	CLEAN		0	/usr/sbin/minissdpd -i 0.0.0.0
+3476	1	getty	0	CLEAN		0	/sbin/getty 38400 tty1
+3477	1	getty	0	CLEAN		0	/sbin/getty 38400 tty2
+3478	1	getty	0	CLEAN		0	/sbin/getty 38400 tty3
+3479	1	getty	0	CLEAN		0	/sbin/getty 38400 tty4
+3480	1	getty	0	CLEAN		0	/sbin/getty 38400 tty5
+3481	1	getty	0	CLEAN		0	/sbin/getty 38400 tty6
+3482	3444	anvil	0	CLEAN		0	dovecot/anvil
+3483	3444	log	0	CLEAN		0	dovecot/log
+3485	3444	config	0	CLEAN		0	dovecot/config
+3575	2254	apache2	0	CLEAN		0	/usr/sbin/apache2 -k start
+3576	2254	apache2	0	CLEAN		0	/usr/sbin/apache2 -k start
+3578	2254	apache2	0	CLEAN		0	/usr/sbin/apache2 -k start
+3733	2440	gdm-session-worker	0	CLEAN		0	gdm-session-worker [pam/gdm3]
+3737	1	gnome-keyring-daemon	0	CLEAN		0	/usr/bin/gnome-keyring-daemon --daemonize --login
+3754	3733	gnome-session	0	CLEAN		0	x-session-manager
+3794	3754	ssh-agent	0	CLEAN		0	/usr/bin/ssh-agent /usr/bin/dbus-launch --exit-with-session x-session-manager
+3797	1	dbus-launch	0	CLEAN		0	/usr/bin/dbus-launch --exit-with-session x-session-manager
+3798	1	dbus-daemon	0	CLEAN		0	/usr/bin/dbus-daemon --fork --print-pid 5 --print-address 7 --session
+3807	3754	gnome-settings-daemon	0	CLEAN		0	/usr/lib/gnome-settings-daemon/gnome-settings-daemon
+3818	1	gvfsd	0	CLEAN		0	/usr/lib/gvfs/gvfsd
+3824	1	pulseaudio	0	CLEAN		0	/usr/bin/pulseaudio --start --log-target=syslog
+3828	1	gvfs-gdu-volume-monitor	0	CLEAN		0	/usr/lib/gvfs/gvfs-gdu-volume-monitor
+3830	1	udisks-daemon	0	CLEAN		0	/usr/lib/udisks/udisks-daemon
+3831	3830	udisks-daemon	0	CLEAN		0	udisks-daemon: polling /dev/sr
+3834	1	gvfs-gphoto2-volume-monitor	0	CLEAN		0	/usr/lib/gvfs/gvfs-gphoto2-volume-monitor
+3836	1	gvfs-afc-volume-monitor	0	CLEAN		0	/usr/lib/gvfs/gvfs-afc-volume-monitor
+3841	1	colord	0	CLEAN		0	/usr/lib/x86_64-linux-gnu/colord/colord
+3842	3754	metacity	0	CLEAN		0	/usr/bin/metacity
+3852	1	colord-sane	0	CLEAN		0	/usr/lib/x86_64-linux-gnu/colord/colord-sane
+3854	1	gsd-printer	0	CLEAN		0	/usr/lib/gnome-settings-daemon/gsd-printer
+3856	3754	gnome-panel	0	CLEAN		0	gnome-panel
+3868	1	gconfd-2	0	CLEAN		0	/usr/lib/x86_64-linux-gnu/gconf/gconfd-2
+3870	1	dconf-service	0	CLEAN		0	/usr/lib/dconf/dconf-service
+3874	3754	tracker-store	0	CLEAN		0	/usr/lib/tracker/tracker-store
+3875	3754	notification-daemon	0	CLEAN		0	/usr/lib/notification-daemon/notification-daemon
+3876	3754	polkit-gnome-authentication-agent-1	0	CLEAN		0	/usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1
+3877	3754	gnome-sound-applet	0	CLEAN		0	gnome-sound-applet
+3878	3754	gdu-notification-daemon	0	CLEAN		0	/usr/lib/gnome-disk-utility/gdu-notification-daemon
+3879	3754	evolution-alarm-notify	0	CLEAN		0	/usr/lib/evolution/3.4/evolution-alarm-notify
+3883	3754	bluetooth-applet	0	CLEAN		0	bluetooth-applet
+3884	3754	gnome-screensaver	0	CLEAN		0	gnome-screensaver
+3885	3754	gnome-fallback-mount-helper	0	CLEAN		0	/usr/lib/gnome-settings-daemon/gnome-fallback-mount-helper
+3887	3754	nm-applet	0	CLEAN		0	nm-applet
+3889	3754	tracker-miner-fs	0	CLEAN		0	/usr/lib/tracker/tracker-miner-fs
+3924	1	mission-control-5	0	CLEAN		0	/usr/lib/telepathy/mission-control-5
+3929	1	goa-daemon	0	CLEAN		0	/usr/lib/gnome-online-accounts/goa-daemon
+3968	3856	gnome-terminal	0	CLEAN		0	gnome-terminal
+3975	3968	gnome-pty-helper	0	CLEAN		0	gnome-pty-helper
+3976	3968	bash	0	CLEAN		0	bash
+8471	2575	sleep	0	CLEAN		0	sleep 600
+8497	3373	sshd	0	CLEAN		0	sshd: mark [priv]
+8502	8497	sshd	0	CLEAN		0	sshd: mark@pts/1
+8503	8502	bash	0	CLEAN		0	-bash
+8599	3976	sudo	0	CLEAN		0	sudo bash
+8600	8599	bash	0	CLEAN		0	bash
+
+real	0m41.936s
+user	0m40.259s
+sys	0m1.664s

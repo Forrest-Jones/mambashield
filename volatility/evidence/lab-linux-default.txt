@@ -1,0 +1,19 @@
+Volatility 3 Framework 2.28.2
+
+PID	PPID	Process	Score	Level	Rule	Points	Detail
+
+758	751	python3.13	100	CRITICAL		0	/usr/bin/python3 -c 
+import socket, sys, time
+llm_port, hook_port, marker, seconds = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], float(sys.argv[4])
+fh = open(marker, "r")                      # s
+* 758	751	python3.13	100	CRITICAL	llm_api	15	Talks to LLM API (api.openai.com) from a non-chat, non-IDE process.  Evidence: 'api.openai.com' string @ 0x3a7f5402  [T1102 Web Service]
+* 758	751	python3.13	100	CRITICAL	webhook_unexpected	25	Posts to a chat/webhook service (webhook.office.com) that is not the official client. BlackMamba exfiltrated keystrokes through a Microsoft Teams incoming webhook.  Evidence: 'webhook.office.com' string @ 0x3a7f5494  [T1567 Exfiltration Over Web Service]
+* 758	751	python3.13	100	CRITICAL	input_monitoring	20	Has keyboard/input monitoring capability (SIMULATED marker fd 3).  Evidence: SIMULATED lab marker fd 3 -> /tmp/SIMULATED-input-device-f04wyamp.txt  [T1056.001 Keylogging]
+* 758	751	python3.13	100	CRITICAL	inline_code	20	Interpreter is running code passed inline (-c), not a script file on disk.  Evidence: argv uses -c  [T1059 Command and Scripting Interpreter]
+* 758	751	python3.13	100	CRITICAL	combo_llm_plus_input	30	COMBO: the same process fetches code/text from an LLM API AND monitors the keyboard.  [BlackMamba pattern]
+* 758	751	python3.13	100	CRITICAL	combo_llm_plus_exec	20	COMBO: interpreter calls an LLM API and runs code that is not on disk (possible exec() of generated code).  [BlackMamba pattern]
+* 758	751	python3.13	100	CRITICAL	combo_input_plus_webhook	30	COMBO: input monitoring plus outbound webhook posts, the classic capture-and-exfiltrate chain.  [BlackMamba pattern]
+
+real	0m17.826s
+user	0m15.633s
+sys	0m2.189s

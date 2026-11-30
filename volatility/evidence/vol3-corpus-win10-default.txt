@@ -1,0 +1,10 @@
+Volatility 3 Framework 2.28.2
+
+PID	PPID	Process	Score	Level	Rule	Points	Detail
+
+6160	4912	OneDrive.exe	5	LOW		0	"C:\Users\generic-user\AppData\Local\Microsoft\OneDrive\OneDrive.exe" /background
+* 6160	4912	OneDrive.exe	5	LOW	user_writable_exe	5	Runs from a user-writable location (C:\Users\generic-user\AppData\Local\Microsoft\OneDrive\OneDrive.exe).
+
+real	0m9.637s
+user	0m6.667s
+sys	0m1.577s

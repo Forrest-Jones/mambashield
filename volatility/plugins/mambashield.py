@@ -81,6 +81,22 @@ NO_STRING_SCAN = {
     "elastic-endpoint.exe", "sysmon.exe", "sysmon64.exe", "falcon-sensor", "clamd", "freshclam",
 }
 
+# Programs that legitimately hold /dev/input/* open (session, display and power daemons).
+EXPECTED_INPUT_HOLDERS = {
+    "systemd-logind", "xorg", "xwayland", "gnome-shell", "kwin_wayland", "kwin_x11", "sway",
+    "weston", "mutter", "acpid", "thermald", "gpm", "libinput", "upowerd", "triggerhappy", "thd",
+    "gnome-settings-daemon", "gsd-media-keys", "gsd-keyboard", "ibus-daemon", "ibus-x11", "fcitx", "fcitx5",
+    # Windows input stack
+    "csrss.exe", "ctfmon.exe", "textinputhost.exe", "tabtip.exe", "osk.exe",
+}
+
+# A real BlackMamba-style process references one LLM API and one webhook. A process
+# holding many *different* vendors' hosts and keylogger API names at once is almost
+# always a list of indicators (a security tool, a proxy allowlist, this plugin's own
+# simulator parent). Those string hits are reported as a note instead of scored.
+# Use --strict to score them anyway.
+INDICATOR_LIST_THRESHOLD = 8
+
 MAX_REGION = 64 * 1024 * 1024
 MAX_PER_PROCESS = 512 * 1024 * 1024
 
@@ -137,14 +153,17 @@ def trusted_location(path: str) -> Optional[bool]:
 def score_rows(facts, evidence: Dict[str, List[str]], min_score: int):
     """Score facts and turn the verdict into TreeGrid rows (process row + one row per finding)."""
     v = scoring.score(facts)
-    if v.score < min_score:
+    notes = evidence.get("_notes", [])
+    if v.score < min_score and not (notes and min_score <= 0):
         return []
     rows = [(0, (facts.pid, facts.ppid, facts.name, v.score, v.level.upper(), "", 0,
-                 (" ".join(facts.cmdline) or facts.exe or "")[:200]))]
+                 " ".join((" ".join(facts.cmdline) or facts.exe or "").split())[:200]))]
     for f in v.findings:
         ev = "; ".join(evidence.get(f.rule, [])[:4])
         reason = f.reason + (f"  Evidence: {ev}" if ev else "") + (f"  [{f.mitre}]" if f.mitre else "")
         rows.append((1, (facts.pid, facts.ppid, facts.name, v.score, v.level.upper(), f.rule, f.points, reason)))
+    for note in notes:
+        rows.append((1, (facts.pid, facts.ppid, facts.name, v.score, v.level.upper(), "note", 0, note)))
     return rows
 
 
@@ -160,7 +179,24 @@ def new_facts(**kw):
     return f
 
 
-def apply_hits(facts, hits: Iterable[Tuple[int, bytes]], evidence: Dict[str, List[str]]):
+def distinct_needles(hits: Iterable[Tuple[int, bytes]]) -> Set[str]:
+    return {classify_hit(raw)[1] if classify_hit(raw)[0] == "keyboard" else "host:" + classify_hit(raw)[1] for _, raw in hits}
+
+
+def looks_like_indicator_list(hits) -> bool:
+    return len(distinct_needles(hits)) >= INDICATOR_LIST_THRESHOLD
+
+
+def apply_hits(facts, hits: Iterable[Tuple[int, bytes]], evidence: Dict[str, List[str]], strict: bool = False):
+    hits = list(hits)
+    if facts.name.lower() in EXPECTED_INPUT_HOLDERS or os.path.basename(facts.exe or "").lower() in EXPECTED_INPUT_HOLDERS:
+        hits = [h for h in hits if classify_hit(h[1])[0] == "host"]
+    if hits and not strict and looks_like_indicator_list(hits):
+        n = len(distinct_needles(hits))
+        evidence.setdefault("_notes", []).append(
+            f"{n} different LLM/webhook/keylogger indicator strings in memory: looks like an indicator list "
+            f"(security tool or config), not live use. Not scored; rerun with --strict to score.")
+        return
     hosts = set(facts.remote_hosts)
     for addr, raw in hits:
         kind, value = classify_hit(raw)
@@ -172,8 +208,10 @@ def apply_hits(facts, hits: Iterable[Tuple[int, bytes]], evidence: Dict[str, Lis
         else:
             facts.input_monitoring = True
             item = f"'{value}' string @ {addr:#x}"
-            if item not in facts.input_evidence and len(facts.input_evidence) < 6:
-                facts.input_evidence.append(f"{value} in private memory")
+            label = f"{value} in private memory"
+            if label not in facts.input_evidence and len(facts.input_evidence) < 6:
+                facts.input_evidence.append(label)
+            if len(evidence.get("input_monitoring", [])) < 6:
                 evidence.setdefault("input_monitoring", []).append(item)
     facts.remote_hosts = sorted(hosts)
 
@@ -223,6 +261,8 @@ class MambaScan(interfaces.plugins.PluginInterface):
                                             description="Deep-scan every process, not only interpreters/packaged/user-path ones"),
             requirements.IntRequirement(name="min-score", default=1, optional=True,
                                         description="Hide processes scoring below this (0 shows all)"),
+            requirements.BooleanRequirement(name="strict", default=False, optional=True,
+                                            description="Score indicator-list-like memory too (more false positives)"),
         ]
 
     def _imports(self, proc, layer_name, kernel) -> Set[str]:
@@ -306,7 +346,8 @@ class MambaScan(interfaces.plugins.PluginInterface):
                             regions.append((vad.get_start(), vad.get_size()))
                 except exceptions.InvalidAddressException:
                     pass
-                apply_hits(facts, scan_regions(self.context, layer_name, regions, needles, self._progress_callback), evidence)
+                apply_hits(facts, scan_regions(self.context, layer_name, regions, needles, self._progress_callback), evidence,
+                           strict=self.config.get("strict", False))
                 hooks = sorted(self._imports(proc, layer_name, kernel) & KEYBOARD_IMPORTS)
                 if hooks:
                     facts.input_monitoring = True
@@ -340,6 +381,8 @@ class LinuxMambaScan(interfaces.plugins.PluginInterface):
                                             description="Deep-scan every process, not only interpreters/packaged/user-path ones"),
             requirements.IntRequirement(name="min-score", default=1, optional=True,
                                         description="Hide processes scoring below this (0 shows all)"),
+            requirements.BooleanRequirement(name="strict", default=False, optional=True,
+                                            description="Score indicator-list-like memory too (more false positives)"),
         ]
 
     def _cmdline(self, task, layer) -> List[str]:
@@ -418,7 +461,7 @@ class LinuxMambaScan(interfaces.plugins.PluginInterface):
                 symtab = task.vol.type_name.split(constants.BANG)[0]
                 for fd_num, _filp, path in linux.LinuxUtilities.files_descriptors_for_process(self.context, symtab, task) or []:
                     path = str(path)
-                    if path.startswith("/dev/input/") or path == "/dev/uinput":
+                    if (path.startswith("/dev/input/") or path == "/dev/uinput") and name.lower() not in EXPECTED_INPUT_HOLDERS:
                         facts.input_monitoring = True
                         facts.input_evidence.append(f"fd {fd_num} -> {path}")
                         evidence.setdefault("input_monitoring", []).append(f"fd {fd_num} -> {path}")
@@ -429,7 +472,8 @@ class LinuxMambaScan(interfaces.plugins.PluginInterface):
             except exceptions.InvalidAddressException:
                 pass
             if only or (proc_name.lower() not in NO_STRING_SCAN and (self.config.get("scan-all") or is_candidate(facts))):
-                apply_hits(facts, scan_regions(self.context, layer, anon, needles, self._progress_callback), evidence)
+                apply_hits(facts, scan_regions(self.context, layer, anon, needles, self._progress_callback), evidence,
+                           strict=self.config.get("strict", False))
             flag = scoring.inline_code_flag(facts.name, facts.cmdline)
             if flag:
                 evidence["inline_code"] = [f"argv uses {flag}"]
