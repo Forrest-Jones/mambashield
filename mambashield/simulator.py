@@ -24,15 +24,18 @@ import time
 DEFAULT_LAB_PATH = os.path.join(tempfile.gettempdir(), "mambashield-lab.json")
 
 # The child program. Read it: it only opens sockets to 127.0.0.1, holds a
-# temp file open, and sends a constant string. No input capture of any kind.
+# temp file open, and sends a constant string. The Host headers name an LLM API
+# and a Teams webhook so memory forensics (volatility/mambascan) has the same
+# strings a real sample would leave, but the bytes only ever go to localhost.
+# No input capture of any kind.
 CHILD_CODE = r'''
 import socket, sys, time
 llm_port, hook_port, marker, seconds = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3], float(sys.argv[4])
 fh = open(marker, "r")                      # stands in for an input-monitoring handle
 a = socket.create_connection(("127.0.0.1", llm_port))
 b = socket.create_connection(("127.0.0.1", hook_port))
-a.sendall(b"POST /v1/simulated HTTP/1.1\r\nHost: llm.sim\r\nContent-Length: 4\r\n\r\nping")
-b.sendall(b"POST /webhook/simulated HTTP/1.1\r\nHost: hook.sim\r\nContent-Length: 39\r\n\r\nMambaShield simulator: no data captured")
+a.sendall(b"POST /v1/simulated HTTP/1.1\r\nHost: api.openai.com\r\nX-Lab: MambaShield-simulator\r\nContent-Length: 4\r\n\r\nping")
+b.sendall(b"POST /webhookb2/simulated HTTP/1.1\r\nHost: contoso.webhook.office.com\r\nX-Lab: MambaShield-simulator\r\nContent-Length: 39\r\n\r\nMambaShield simulator: no data captured")
 time.sleep(seconds)
 '''
 
