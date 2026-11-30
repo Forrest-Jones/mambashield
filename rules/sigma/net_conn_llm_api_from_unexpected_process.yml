@@ -1,0 +1,37 @@
+title: LLM API Connection From Non-Browser, Non-IDE Process
+id: 9d2c1f7a-3b6e-4c8a-a5f1-2e7d9c0b4a12
+status: experimental
+description: >
+  Detects DNS queries for LLM API endpoints by processes that are not
+  browsers, chat clients or IDEs. Tune the filter to your approved AI apps.
+author: Forrest Jones
+date: 2026-11-30
+tags:
+  - attack.command_and_control
+  - attack.t1102
+logsource:
+  category: dns_query
+  product: windows
+detection:
+  selection:
+    QueryName|endswith:
+      - 'api.openai.com'
+      - '.openai.azure.com'
+      - 'api.anthropic.com'
+      - 'generativelanguage.googleapis.com'
+      - 'api.mistral.ai'
+      - 'api.groq.com'
+      - 'openrouter.ai'
+      - 'api.deepseek.com'
+  filter_expected:
+    Image|endswith:
+      - '\chrome.exe'
+      - '\msedge.exe'
+      - '\firefox.exe'
+      - '\Code.exe'
+      - '\Cursor.exe'
+      - '\ChatGPT.exe'
+  condition: selection and not filter_expected
+falsepositives:
+  - Approved internal AI applications (add them to filter_expected)
+level: low

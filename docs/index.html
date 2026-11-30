@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MambaShield: catch AI-written malware by what it does, not what it looks like</title>
+<meta name="description" content="Open-source behavior-based detector for BlackMamba-style malware that asks an LLM to write its code at runtime and runs it in memory.">
+<meta property="og:title" content="MambaShield: the antidote to BlackMamba-style AI malware">
+<meta property="og:description" content="BlackMamba rewrites itself every run, so signatures miss it. MambaShield scores behavior: LLM API + keyboard watching + webhook exfiltration.">
+<meta property="og:image" content="https://forrest-jones.github.io/mambashield/cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 2 4 7v8c0 7.5 5 13 12 15 7-2 12-7.5 12-15V7z' fill='%233ee07a'/></svg>">
+<link rel="stylesheet" href="style.css">
+<script src="demo.js" defer></script>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#"><svg viewBox="0 0 32 32"><path d="M16 2 4 7v8c0 7.5 5 13 12 15 7-2 12-7.5 12-15V7z" fill="#3ee07a"/><path d="M10 17c2-4 4 2 6-2s4 2 6-2" stroke="#03160a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>MambaShield</a>
+  <div class="links"><a href="#threat">The threat</a><a href="#demo">Live demo</a><a href="#install">Install</a><a href="#harden">Harden</a><a href="#rules">Rules</a><a href="https://github.com/Forrest-Jones/mambashield">GitHub</a></div>
+</div></nav>
+
+<header class="hero"><div class="wrap">
+  <span class="kicker">Open source · MIT · Defensive only</span>
+  <h1>The malware rewrites itself every run.<br><em>So watch what it does.</em></h1>
+  <p class="lead">BlackMamba-style malware asks an AI to write its keylogger on the fly, runs it straight from memory, and mails your keystrokes out through a Microsoft Teams webhook. Antivirus signatures never see the same code twice. MambaShield scores the <b>behavior</b> instead, explains every point, and only acts when you say so.</p>
+  <div class="cta">
+    <a class="btn primary" href="#demo">Try the live demo</a>
+    <a class="btn" href="#install">pip install it</a>
+    <a class="btn" href="https://github.com/Forrest-Jones/mambashield">★ Source on GitHub</a>
+  </div>
+</div></header>
+
+<section id="threat"><div class="wrap">
+  <h2>What BlackMamba is, in plain English</h2>
+  <p class="sub">In 2023, HYAS Labs researcher Jeff Sims built <b>BlackMamba</b>, a proof of concept that slipped past an industry-leading EDR in testing. It is not one program. It's a harmless-looking shell that grows new fangs every time it runs. Each step looks normal on its own. Together they're a giveaway.</p>
+  <div class="steps">
+    <div class="step"><div class="n">01 · DISGUISE</div><h3>A boring little app</h3><p>A packaged Python .exe with a couple of functions. Nothing malicious is on disk, so there's nothing for a scanner to match.</p><div class="catch">Catch: packaged Python, launched by an unsigned app</div></div>
+    <div class="step"><div class="n">02 · SUMMON</div><h3>Asks an AI for code</h3><p>At runtime it calls a trusted LLM API and asks for keylogger code. The answer is worded differently every time, which is what makes it polymorphic.</p><div class="catch">Catch: a non-browser, non-IDE process calling an LLM API</div></div>
+    <div class="step"><div class="n">03 · STRIKE</div><h3>Runs it from memory</h3><p>The generated text goes straight into Python's <code>exec()</code>. It's never saved, so there's no file to scan and no stable hash.</p><div class="catch">Catch: interpreter running code that isn't on disk, plus keyboard monitoring</div></div>
+    <div class="step"><div class="n">04 · ESCAPE</div><h3>Exfiltrates via Teams</h3><p>Captured keystrokes are posted to a Microsoft Teams incoming webhook. Traffic to Microsoft looks trusted, so there's no shady C2 server to block.</p><div class="catch">Catch: webhook posts from something that isn't Teams</div></div>
+  </div>
+  <div class="callout"><b>The key insight:</b> calling OpenAI is normal. Posting to Teams is normal. Python is normal. <b>One process doing all three while watching your keyboard is not.</b> MambaShield gives big bonus points for these combinations, so one legitimate behavior on its own stays quiet.</div>
+</div></section>
+
+<section id="demo"><div class="wrap">
+  <h2>Live scoring demo</h2>
+  <p class="sub">This is the same weighting the CLI uses (a test keeps them in sync). Pick a scenario or flip signals and watch the score change. It runs entirely in your browser.</p>
+  <div class="demo">
+    <div class="card">
+      <div class="presets">
+        <button data-preset="blackmamba">🐍 BlackMamba pattern</button>
+        <button data-preset="notebook">📓 Dev script using GPT</button>
+        <button data-preset="teams">💬 Official Teams app</button>
+        <button data-preset="ci">🤖 CI bot posting to Slack</button>
+        <button data-preset="dropper">📦 Sketchy dropper</button>
+        <button data-preset="clear">Clear</button>
+      </div>
+      <div id="signals"></div>
+    </div>
+    <div class="card result">
+      <div id="gauge"><div class="in"><div id="score">0</div><div id="level">CLEAN</div></div></div>
+      <ul id="why"></ul>
+      <p id="action"></p>
+    </div>
+  </div>
+</div></section>
+
+<section id="install"><div class="wrap">
+  <h2>Install &amp; run (Windows, macOS, Linux)</h2>
+  <p class="sub">Python 3.9+ and one dependency (<code>psutil</code>). It only reads process info. It never changes a process unless you type the confirmation word.</p>
+  <div class="grid2">
+    <div>
+      <div class="codehead"><span>Install</span><button data-copy="c-install">Copy</button></div>
+<pre id="c-install">pip install git+https://github.com/Forrest-Jones/mambashield
+
+# see it work, safely (harmless simulator)
+mambashield demo
+
+# scan this machine
+mambashield scan
+mambashield scan --watch 10           # keep watching
+mambashield scan --respond            # offer suspend/kill, asks every time
+mambashield scan --json > report.json # for your SIEM
+
+# replay an EDR / Sysmon / proxy export
+mambashield analyze events.jsonl</pre>
+    </div>
+    <div>
+      <div class="codehead"><span>mambashield demo</span></div>
+<pre class="term"><span class="m">Demo: harmless simulator PID 660398</span>
+
+<span class="c"> CRITICAL 100/100 </span>  PID 660398  python3
+  <span class="y">+15</span> Talks to LLM API (api.openai.com)
+  <span class="y">+25</span> Posts to a chat/webhook service
+      (webhook.office.com), not the official client
+  <span class="y">+20</span> Keyboard/input monitoring capability
+  <span class="y">+20</span> Interpreter running inline code (-c)
+  <span class="y">+30</span> COMBO: LLM API + keyboard monitoring
+  <span class="y">+20</span> COMBO: LLM API + code not on disk
+  <span class="y">+30</span> COMBO: input monitoring + webhook</pre>
+    </div>
+  </div>
+  <table style="margin-top:22px">
+    <tr><th>Signal</th><th>How it's detected live</th><th>Points</th></tr>
+    <tr><td>LLM API contact</td><td>Remote IPs matched against resolved <code>api.openai.com</code>, Anthropic, Gemini, Mistral, Groq, OpenRouter, Azure OpenAI, Bedrock…</td><td>15</td></tr>
+    <tr><td>Webhook exfiltration</td><td><code>*.webhook.office.com</code>, Teams Workflows, Slack, Discord, Telegram, webhook.site from a non-client process</td><td>25</td></tr>
+    <tr><td>Input monitoring</td><td><code>/dev/input/*</code> handles, X11 RECORD (libXtst), evdev/pynput/keyboard modules; your EDR's hook events via <code>analyze</code></td><td>20</td></tr>
+    <tr><td>Code not on disk</td><td><code>python -c</code>, stdin, <code>node -e</code>, <code>pwsh -enc</code>, or a deleted script file</td><td>20</td></tr>
+    <tr><td>Packaged Python</td><td>PyInstaller <code>_MEI</code> dirs / embedded libpython in a non-python binary</td><td>10</td></tr>
+    <tr><td>Untrusted parent</td><td>Interpreter launched from a parent in a user-writable path (unsigned in your EDR feed)</td><td>15</td></tr>
+    <tr><td>Combos</td><td>LLM + keyboard (30) · LLM + in-memory code (20) · keyboard + webhook (30)</td><td>20–30</td></tr>
+  </table>
+</div></section>
+
+<section id="harden"><div class="wrap">
+  <h2>Hardening checklist</h2>
+  <p class="sub">Detection is half the job. These steps take the bite out of the whole technique, not just this one sample.</p>
+  <ul class="checklist">
+    <li><b>Allowlist egress to LLM APIs</b><span>Only approved apps or servers may reach api.openai.com and the other LLM APIs, through a proxy. Everything else gets denied and logged. See the Squid config below.</span></li>
+    <li><b>Lock down Teams incoming webhooks</b><span>In the Teams admin center, go to Teams apps, then Manage apps, and block <i>Incoming Webhook</i> (and restrict <i>Workflows</i>) except for the teams that need them. In the proxy, allow <code>*.webhook.office.com</code> and <code>*.logic.azure.com</code> only from automation hosts. Do the same for Slack, Discord and Telegram.</span></li>
+    <li><b>Turn on behavioral EDR rules</b><span>Alert on interpreters with <code>-c</code>/<code>-enc</code> launched by unsigned parents, and on any non-browser process contacting both an LLM API and a webhook. The Sigma, YARA-L and KQL rules are below.</span></li>
+    <li><b>Turn on script-content logging</b><span>Enable PowerShell Script Block Logging and AMSI. For Python, use audit hooks (<a href="https://peps.python.org/pep-0578/">PEP 578</a>) so <code>exec</code>/<code>compile</code> events reach your EDR and feed <code>mambashield analyze</code>.</span></li>
+    <li><b>Application control</b><span>Use WDAC/AppLocker (Windows) or Santa (macOS) to block unsigned executables and packaged-Python droppers from user-writable folders.</span></li>
+    <li><b>Guard keyboard access</b><span>On macOS, review Input Monitoring permissions often. On Linux, keep users out of the <code>input</code> group and prefer Wayland. On Windows, have EDR alert on low-level keyboard hooks from unsigned binaries.</span></li>
+    <li><b>Rotate and scope API keys</b><span>A stolen LLM key is how this kind of tool gets its code. Use per-app keys with spend limits and org allowlists, and alert on usage from new IPs.</span></li>
+  </ul>
+</div></section>
+
+<section id="rules"><div class="wrap">
+  <h2>Drop-in detection rules</h2>
+  <p class="sub">Starter rules for your SIEM/EDR. Tune the allowlists to your environment. All files are in <a href="https://github.com/Forrest-Jones/mambashield/tree/main/rules">/rules</a>.</p>
+  <div class="tabbed">
+    <div class="tabs">
+      <button class="active" data-tab="t1">Sigma: LLM API</button>
+      <button data-tab="t2">Sigma: webhook</button>
+      <button data-tab="t3">Sigma: inline python</button>
+      <button data-tab="t4">YARA-L 2.0</button>
+      <button data-tab="t5">Defender KQL</button>
+      <button data-tab="t6">Squid egress</button>
+    </div>
+    <div class="pane" id="t1"><pre>title: LLM API Connection From Non-Browser, Non-IDE Process
+id: 9d2c1f7a-3b6e-4c8a-a5f1-2e7d9c0b4a12
+status: experimental
+description: &gt;
+  Detects DNS queries for LLM API endpoints by processes that are not
+  browsers, chat clients or IDEs. Tune the filter to your approved AI apps.
+author: Forrest Jones
+date: 2026-11-30
+tags:
+  - attack.command_and_control
+  - attack.t1102
+logsource:
+  category: dns_query
+  product: windows
+detection:
+  selection:
+    QueryName|endswith:
+      - &#x27;api.openai.com&#x27;
+      - &#x27;.openai.azure.com&#x27;
+      - &#x27;api.anthropic.com&#x27;
+      - &#x27;generativelanguage.googleapis.com&#x27;
+      - &#x27;api.mistral.ai&#x27;
+      - &#x27;api.groq.com&#x27;
+      - &#x27;openrouter.ai&#x27;
+      - &#x27;api.deepseek.com&#x27;
+  filter_expected:
+    Image|endswith:
+      - &#x27;\chrome.exe&#x27;
+      - &#x27;\msedge.exe&#x27;
+      - &#x27;\firefox.exe&#x27;
+      - &#x27;\Code.exe&#x27;
+      - &#x27;\Cursor.exe&#x27;
+      - &#x27;\ChatGPT.exe&#x27;
+  condition: selection and not filter_expected
+falsepositives:
+  - Approved internal AI applications (add them to filter_expected)
+level: low</pre></div>
+    <div class="pane" id="t2" hidden><pre>title: Teams/Slack/Discord Webhook Lookup From Unexpected Process
+id: 1e5a7c3d-8f2b-4d6e-b9a0-7c4f2e1d3b23
+status: experimental
+description: &gt;
+  BlackMamba exfiltrated captured data to a Microsoft Teams incoming webhook.
+  Detects webhook-domain lookups from processes that are not the official
+  chat clients or browsers.
+author: Forrest Jones
+date: 2026-11-30
+tags:
+  - attack.exfiltration
+  - attack.t1567
+logsource:
+  category: dns_query
+  product: windows
+detection:
+  selection:
+    QueryName|endswith:
+      - &#x27;.webhook.office.com&#x27;
+      - &#x27;.logic.azure.com&#x27;
+      - &#x27;hooks.slack.com&#x27;
+      - &#x27;discord.com&#x27;
+      - &#x27;api.telegram.org&#x27;
+  filter_clients:
+    Image|endswith:
+      - &#x27;\ms-teams.exe&#x27;
+      - &#x27;\Teams.exe&#x27;
+      - &#x27;\slack.exe&#x27;
+      - &#x27;\Discord.exe&#x27;
+      - &#x27;\Telegram.exe&#x27;
+      - &#x27;\chrome.exe&#x27;
+      - &#x27;\msedge.exe&#x27;
+      - &#x27;\firefox.exe&#x27;
+  condition: selection and not filter_clients
+falsepositives:
+  - CI/CD or monitoring agents that post alerts to chat (allowlist them by path and signer)
+level: medium</pre></div>
+    <div class="pane" id="t3" hidden><pre>title: Python Interpreter Running Inline Code Spawned By Non-Standard Parent
+id: 4b8f6a0e-6c55-4f3e-9d0b-1a1f5b7e2a01
+status: experimental
+description: &gt;
+  Detects python started with -c (code from a string) by a parent outside
+  standard install paths. BlackMamba-style loaders keep generated code in
+  memory instead of writing a script to disk.
+references:
+  - https://forrest-jones.github.io/mambashield/
+author: Forrest Jones
+date: 2026-11-30
+tags:
+  - attack.execution
+  - attack.t1059.006
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    Image|endswith:
+      - &#x27;\python.exe&#x27;
+      - &#x27;\pythonw.exe&#x27;
+  selection_cli:
+    CommandLine|contains: &#x27; -c &#x27;
+  filter_parent_std:
+    ParentImage|startswith:
+      - &#x27;C:\Program Files\&#x27;
+      - &#x27;C:\Program Files (x86)\&#x27;
+      - &#x27;C:\Windows\&#x27;
+  condition: selection_img and selection_cli and not filter_parent_std
+falsepositives:
+  - Developer tooling and installers that shell out to python -c
+level: medium</pre></div>
+    <div class="pane" id="t4" hidden><pre>rule mambashield_llm_fetch_then_webhook_exfil {
+  meta:
+    author = &quot;Forrest Jones&quot;
+    description = &quot;Same host + process: LLM API lookup, then chat webhook lookup within 30m, from a non-browser process (BlackMamba pattern)&quot;
+    reference = &quot;https://forrest-jones.github.io/mambashield/&quot;
+    severity = &quot;HIGH&quot;
+    mitre = &quot;T1102, T1567, T1056.001&quot;
+
+  events:
+    $llm.metadata.event_type = &quot;NETWORK_DNS&quot;
+    re.regex($llm.network.dns.questions.name, `(^|\.)(api\.openai\.com|openai\.azure\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|api\.mistral\.ai|api\.groq\.com|openrouter\.ai)$`)
+    $llm.principal.hostname = $host
+    $llm.principal.process.file.full_path = $proc
+
+    $hook.metadata.event_type = &quot;NETWORK_DNS&quot;
+    re.regex($hook.network.dns.questions.name, `(\.webhook\.office\.com|\.logic\.azure\.com|hooks\.slack\.com|discord(app)?\.com|api\.telegram\.org)$`)
+    $hook.principal.hostname = $host
+    $hook.principal.process.file.full_path = $proc
+
+    not re.regex($proc, `(?i)\\(chrome|msedge|firefox|ms-teams|teams|slack|discord|telegram|code|cursor)\.exe$`)
+    $llm.metadata.event_timestamp.seconds &lt; $hook.metadata.event_timestamp.seconds
+
+  match:
+    $host, $proc over 30m
+
+  condition:
+    $llm and $hook
+}</pre></div>
+    <div class="pane" id="t5" hidden><pre>// Microsoft Defender for Endpoint advanced hunting: LLM API + webhook from the same non-browser process.
+let llm = dynamic([&quot;api.openai.com&quot;,&quot;openai.azure.com&quot;,&quot;api.anthropic.com&quot;,&quot;generativelanguage.googleapis.com&quot;,&quot;api.mistral.ai&quot;,&quot;api.groq.com&quot;,&quot;openrouter.ai&quot;]);
+let hooks = dynamic([&quot;webhook.office.com&quot;,&quot;logic.azure.com&quot;,&quot;hooks.slack.com&quot;,&quot;discord.com&quot;,&quot;api.telegram.org&quot;]);
+let expected = dynamic([&quot;chrome.exe&quot;,&quot;msedge.exe&quot;,&quot;firefox.exe&quot;,&quot;ms-teams.exe&quot;,&quot;teams.exe&quot;,&quot;slack.exe&quot;,&quot;discord.exe&quot;,&quot;telegram.exe&quot;,&quot;code.exe&quot;,&quot;cursor.exe&quot;]);
+DeviceNetworkEvents
+| where Timestamp &gt; ago(7d) and isnotempty(RemoteUrl)
+| where tolower(InitiatingProcessFileName) !in (expected)
+| extend IsLLM = RemoteUrl has_any (llm), IsHook = RemoteUrl has_any (hooks)
+| where IsLLM or IsHook
+| summarize LLM=countif(IsLLM), Hook=countif(IsHook), Urls=make_set(RemoteUrl, 20),
+            Cmd=any(InitiatingProcessCommandLine) by DeviceName, InitiatingProcessFileName, InitiatingProcessId
+| where LLM &gt; 0 and Hook &gt; 0
+| order by Hook desc</pre></div>
+    <div class="pane" id="t6" hidden><pre># Squid egress policy: only approved apps/hosts may reach LLM APIs and chat webhooks.
+# Pair with a host firewall that forces all HTTP(S) through the proxy.
+acl llm_api dstdomain api.openai.com .openai.azure.com api.anthropic.com generativelanguage.googleapis.com api.mistral.ai api.groq.com openrouter.ai api.deepseek.com
+acl chat_webhooks dstdomain .webhook.office.com .logic.azure.com hooks.slack.com discord.com discordapp.com api.telegram.org webhook.site
+acl ai_approved_hosts src 10.20.30.0/24          # e.g. the AI app servers subnet
+acl automation_hosts  src 10.20.40.10 10.20.40.11 # CI / alerting boxes that post to chat
+http_access allow llm_api ai_approved_hosts
+http_access deny  llm_api
+http_access allow chat_webhooks automation_hosts
+http_access deny  chat_webhooks</pre></div>
+  </div>
+</div></section>
+
+<section><div class="wrap grid2">
+  <div><h2>Safe by design</h2><p class="sub" style="margin:0">MambaShield contains no malware and no keylogger code. The simulator only opens localhost sockets and a marker text file, and a test checks that it never touches input APIs. Responses are opt-in: suspend or kill only happens after you type <code>SUSPEND</code> or <code>KILL</code>.</p></div>
+  <div><h2>Honest limits</h2><p class="sub" style="margin:0">Without admin rights it can't see other users' processes. Windows keyboard hooks and macOS Input Monitoring grants need EDR/OS telemetry, which you can feed in with <code>analyze</code>. Teams tenant webhook hosts are matched by DNS name in logs, but only by known IPs in live mode. It's a behavioral layer to add on top of your EDR, not a replacement.</p></div>
+</div></section>
+
+<footer><div class="wrap">
+  MambaShield v0.1.0 · MIT License · by Forrest Jones · <a href="https://github.com/Forrest-Jones/mambashield">GitHub</a><br>
+  Threat background: HYAS Labs, "BlackMamba: Using AI to Generate Polymorphic Malware" (2023); <a href="https://www.darkreading.com/endpoint-security/ai-blackmamba-keylogging-edr-security">Dark Reading</a>; <a href="https://www.csoonline.com/article/575487/chatgpt-creates-mutating-malware-that-evades-detection-by-edr.html">CSO Online</a>.
+</div></footer>
+</body>
+</html>

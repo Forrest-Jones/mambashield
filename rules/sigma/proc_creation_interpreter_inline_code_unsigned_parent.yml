@@ -1,0 +1,33 @@
+title: Python Interpreter Running Inline Code Spawned By Non-Standard Parent
+id: 4b8f6a0e-6c55-4f3e-9d0b-1a1f5b7e2a01
+status: experimental
+description: >
+  Detects python started with -c (code from a string) by a parent outside
+  standard install paths. BlackMamba-style loaders keep generated code in
+  memory instead of writing a script to disk.
+references:
+  - https://forrest-jones.github.io/mambashield/
+author: Forrest Jones
+date: 2026-11-30
+tags:
+  - attack.execution
+  - attack.t1059.006
+logsource:
+  category: process_creation
+  product: windows
+detection:
+  selection_img:
+    Image|endswith:
+      - '\python.exe'
+      - '\pythonw.exe'
+  selection_cli:
+    CommandLine|contains: ' -c '
+  filter_parent_std:
+    ParentImage|startswith:
+      - 'C:\Program Files\'
+      - 'C:\Program Files (x86)\'
+      - 'C:\Windows\'
+  condition: selection_img and selection_cli and not filter_parent_std
+falsepositives:
+  - Developer tooling and installers that shell out to python -c
+level: medium

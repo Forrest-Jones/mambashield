@@ -1,0 +1,13 @@
+// Microsoft Defender for Endpoint advanced hunting: LLM API + webhook from the same non-browser process.
+let llm = dynamic(["api.openai.com","openai.azure.com","api.anthropic.com","generativelanguage.googleapis.com","api.mistral.ai","api.groq.com","openrouter.ai"]);
+let hooks = dynamic(["webhook.office.com","logic.azure.com","hooks.slack.com","discord.com","api.telegram.org"]);
+let expected = dynamic(["chrome.exe","msedge.exe","firefox.exe","ms-teams.exe","teams.exe","slack.exe","discord.exe","telegram.exe","code.exe","cursor.exe"]);
+DeviceNetworkEvents
+| where Timestamp > ago(7d) and isnotempty(RemoteUrl)
+| where tolower(InitiatingProcessFileName) !in (expected)
+| extend IsLLM = RemoteUrl has_any (llm), IsHook = RemoteUrl has_any (hooks)
+| where IsLLM or IsHook
+| summarize LLM=countif(IsLLM), Hook=countif(IsHook), Urls=make_set(RemoteUrl, 20),
+            Cmd=any(InitiatingProcessCommandLine) by DeviceName, InitiatingProcessFileName, InitiatingProcessId
+| where LLM > 0 and Hook > 0
+| order by Hook desc

@@ -1,0 +1,28 @@
+rule mambashield_llm_fetch_then_webhook_exfil {
+  meta:
+    author = "Forrest Jones"
+    description = "Same host + process: LLM API lookup, then chat webhook lookup within 30m, from a non-browser process (BlackMamba pattern)"
+    reference = "https://forrest-jones.github.io/mambashield/"
+    severity = "HIGH"
+    mitre = "T1102, T1567, T1056.001"
+
+  events:
+    $llm.metadata.event_type = "NETWORK_DNS"
+    re.regex($llm.network.dns.questions.name, `(^|\.)(api\.openai\.com|openai\.azure\.com|api\.anthropic\.com|generativelanguage\.googleapis\.com|api\.mistral\.ai|api\.groq\.com|openrouter\.ai)$`)
+    $llm.principal.hostname = $host
+    $llm.principal.process.file.full_path = $proc
+
+    $hook.metadata.event_type = "NETWORK_DNS"
+    re.regex($hook.network.dns.questions.name, `(\.webhook\.office\.com|\.logic\.azure\.com|hooks\.slack\.com|discord(app)?\.com|api\.telegram\.org)$`)
+    $hook.principal.hostname = $host
+    $hook.principal.process.file.full_path = $proc
+
+    not re.regex($proc, `(?i)\\(chrome|msedge|firefox|ms-teams|teams|slack|discord|telegram|code|cursor)\.exe$`)
+    $llm.metadata.event_timestamp.seconds < $hook.metadata.event_timestamp.seconds
+
+  match:
+    $host, $proc over 30m
+
+  condition:
+    $llm and $hook
+}
