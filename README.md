@@ -2,7 +2,7 @@
 
 **Behavior-based detection for AI-synthesized, in-memory malware (the "BlackMamba" pattern).**
 
-[Live site + interactive demo](https://forrest-jones.github.io/mambashield/) · MIT · Python 3.9+ · Windows / macOS / Linux
+[Live site + interactive demo](https://forrest-jones.github.io/mambashield/) · MIT · Python 3.9+ · Windows / Linux (CI-tested) · macOS (pure Python, not yet CI-tested: no macOS runners assigned)
 
 ![MambaShield](screenshots/cover.png)
 
