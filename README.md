@@ -73,6 +73,20 @@ Run it as admin/root to see every user's processes.
 
 Map your EDR's DNS, process-creation and hook events to this format to get the same explainable score.
 
+## Memory forensics: Volatility 3 plugin
+
+`volatility/plugins/mambashield.py` adds `mambashield.MambaScan` (Windows) and `mambashield.LinuxMambaScan` (Linux) to Volatility 3. They use the same scoring engine to find the BlackMamba pattern in memory images:
+
+* an interpreter running code that isn't on disk
+* LLM API hosts and webhook endpoints in private memory
+* keyboard-hook imports or input-device handles
+
+```bash
+vol -p volatility/plugins -f memory.raw mambashield.MambaScan
+```
+
+See [volatility/README.md](volatility/README.md) for usage, sample output, test evidence and a downloadable lab memory image.
+
 ## Safe by design
 
 * **No malware, no keylogger code, not even a "sample".** The simulator holds two localhost TCP sockets and a marker text file named `SIMULATED-input-device-*.txt`. It never reads input, and a test enforces that.
